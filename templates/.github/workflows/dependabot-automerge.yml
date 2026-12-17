@@ -1,0 +1,33 @@
+# Queue GitHub auto-merge on Dependabot npm PRs into __BASE_BRANCH__ that are patch or minor.
+# The merge waits for the branch's required status checks (branch protection), so a red PR never
+# merges. Majors, GitHub Actions bumps and security-update PRs (which target the default branch)
+# are left for a human.
+#
+# Requires: repo setting "Allow auto-merge" on, and branch protection with required checks on
+# __BASE_BRANCH__ (scripts/repo-settings.sh). Without required checks, --auto merges immediately.
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.base_ref == '__BASE_BRANCH__'
+    runs-on: ubuntu-latest
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@v3
+
+      # For a grouped PR, update-type is the largest bump in the group: one major inside the
+      # minor-and-patch group (it happens) makes the whole PR "major", and it waits for a human.
+      - if: >-
+          steps.meta.outputs.package-ecosystem == 'npm_and_yarn' &&
+          (steps.meta.outputs.update-type == 'version-update:semver-patch' ||
+           steps.meta.outputs.update-type == 'version-update:semver-minor')
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

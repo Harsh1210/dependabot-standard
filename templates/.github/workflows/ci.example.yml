@@ -1,0 +1,131 @@
+# EXAMPLE, adapt before use: rename to ci.yml (or merge into yours) and replace the example areas
+# (`web`, `api`) with your folders, commands and test runner. It shows five patterns that make
+# CI fast enough for daily Dependabot PRs while staying safe to auto-merge on:
+#
+#   1. A `changes` job decides which areas a PR touches; each job runs only for its area.
+#   2. Gates FAIL OPEN: a skipped job counts as PASSING for required checks, so if `changes`
+#      fails, every job runs instead of skipping.
+#   3. A change to this workflow file runs everything, and so does any non-PR run.
+#   4. On PRs, tests run only for files affected by the change (`vitest --changed`); the full
+#      suite runs on dispatch, on PRs into the default branch, and when dependencies or config change.
+#   5. A slow suite is split across runners (matrix shards). A small gate job keeps ONE stable
+#      check name for branch protection, because matrix jobs get one check name per shard.
+#
+# Required checks to protect __BASE_BRANCH__ with: the job `name:` values of `web`, `api-gate`
+# (and any other area jobs). Not the shard jobs, and not `changes` (it is fail-open by design).
+name: CI
+
+on:
+  pull_request:
+    branches: [__DEFAULT_BRANCH__, __BASE_BRANCH__]
+  # No `push` trigger: re-running after merge re-tests what the PR already tested, and gates
+  # nothing. Use a dispatch for a full baseline of a branch.
+  workflow_dispatch:
+
+jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.f.outputs.web }}
+      api: ${{ steps.f.outputs.api }}
+      api_slow: ${{ steps.f.outputs.api_slow }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2   # HEAD = PR merge commit, HEAD^1 = base tip
+      - id: f
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then files=$(git diff --name-only HEAD^1 HEAD); else files=ALL; fi
+          printf '%s\n' "$files"
+          on() { if [ "$files" = ALL ] || grep -qE "^\.github/workflows/ci\.yml$|$1" <<<"$files"; then echo true; else echo false; fi; }
+          {
+            echo "web=$(on '^web/')"
+            echo "api=$(on '^api/')"
+            # The slow suite runs only when the code it covers changes, not on every api change.
+            echo "api_slow=$(on '^api/src/pricing/')"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  web:
+    name: Web — lint + affected tests + build
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: npm ci
+      - working-directory: web
+        run: npm run lint && npm run build
+      # On a PR: only tests that import a changed file. A package.json or vite/vitest config change
+      # re-runs everything (vitest's forceRerunTriggers). PRs into the default branch run it all.
+      - working-directory: web
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = pull_request ] && [ "$BASE_REF" != '__DEFAULT_BRANCH__' ]; then
+            npx vitest run --changed HEAD^1 --passWithNoTests
+          else
+            npx vitest run
+          fi
+
+  api-build:
+    name: API — typecheck + build (steps)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - working-directory: api
+        run: npm ci && npx tsc --noEmit && npm run build
+
+  # Free runners for private repos have 2 cores, and vitest keeps cores-1 workers, so
+  # `--fileParallelism` gains nothing there. Real parallelism = more runners.
+  api-slow-suite:
+    name: API slow suite (shard ${{ matrix.shard }}/4)
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.api_slow == 'true') }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - working-directory: api
+        run: npm ci && npx vitest run src/pricing --shard=${{ matrix.shard }}/4
+
+  # The required check. It passes only if the build steps and every shard passed or were skipped
+  # (area unchanged), so branch protection never needs the per-shard names.
+  api-gate:
+    name: API — typecheck + build + slow suite
+    needs: [api-build, api-slow-suite]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          BUILD: ${{ needs.api-build.result }}
+          SLOW: ${{ needs.api-slow-suite.result }}
+        run: |
+          echo "build: $BUILD, slow suite: $SLOW"
+          for r in "$BUILD" "$SLOW"; do case "$r" in success|skipped) ;; *) exit 1 ;; esac; done

@@ -1,0 +1,34 @@
+# Dependabot config. GitHub reads this file from the repository's DEFAULT branch only:
+# it does nothing until it is merged there, even if every update targets another branch.
+#
+# Placeholders (replaced by scripts/apply.sh, or by hand):
+#   __BASE_BRANCH__       branch that update PRs target, e.g. "develop" or "staging".
+#                         With no separate integration branch, use the default branch name.
+#   __NPM_DIRECTORIES__   folders with a package.json, as a YAML list, e.g. ["/", "/apps/web"]
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: __NPM_DIRECTORIES__
+    target-branch: __BASE_BRANCH__
+    schedule:
+      interval: daily
+    # Supply-chain guard: a release must be this many days old before Dependabot proposes it,
+    # because patch/minor updates merge without a human (see dependabot-automerge.yml).
+    cooldown:
+      default-days: 3
+    # One PR per day for all patch/minor updates, across every folder above. One bad update
+    # blocks the whole group; see README "When the daily group PR fails".
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    # Hold a package that broke the group: pin it in package.json and skip its minors here.
+    # Remove the entry once the cause is fixed.
+    # ignore:
+    #   - dependency-name: "example-package"
+    #     update-types: ["version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: __BASE_BRANCH__
+    schedule:
+      interval: monthly
