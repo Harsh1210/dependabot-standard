@@ -1,16 +1,67 @@
 # Dependabot standard
 
-A tested way to switch on Dependabot and the security features around it, for any repository
-(npm first; pip, Docker and Terraform optional), so that:
+[![License: MIT](https://img.shields.io/github/license/Harsh1210/dependabot-standard?color=blue)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/Harsh1210/dependabot-standard)](https://github.com/Harsh1210/dependabot-standard/commits/main)
+[![Dependabot](https://img.shields.io/badge/Dependabot-ready-025E8C?logo=dependabot&logoColor=white)](templates/.github/dependabot.yml)
+[![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-templates-2088FF?logo=githubactions&logoColor=white)](templates/.github/workflows)
+[![CodeQL](https://img.shields.io/badge/CodeQL-included-6f42c1?logo=github&logoColor=white)](templates/.github/workflows/codeql.yml)
+[![AI agents](https://img.shields.io/badge/AI_agents-AGENTS.md-111111)](AGENTS.md)
 
-- security and maintenance updates arrive **daily**, grouped into one PR;
-- **patch and minor updates can merge themselves**, but only after your CI passes;
-- major upgrades and security fixes **wait for a human**;
-- updates land on an **integration branch first** (e.g. `develop` / `staging`), then reach production with your normal release;
-- CI is **fast enough** for daily PRs, because it runs only what a change touches;
-- **you choose each optional feature** (see the table below). Nothing beyond the core is switched on by default.
+**Stop letting dependency updates pile up.** This repo turns Dependabot on *properly*: security
+and maintenance updates arrive daily, routine ones merge themselves once CI is green, risky ones
+wait for a human, and your CI stays fast enough that nobody minds. It's copy-ready templates,
+scripts that apply them, and a guide written for both people and AI agents.
 
-Agents: follow [AGENTS.md](AGENTS.md). It has the same steps as exact commands, and asks before each optional feature.
+You choose every optional piece. Each comes with what it does, how much CI time it adds and
+whether your GitHub plan includes it, so nothing gets switched on behind your back.
+
+## ⚡ 30-second quick start
+
+You need `gh` (logged in with `repo` + `workflow` scopes) and `jq`.
+
+```sh
+git clone https://github.com/Harsh1210/dependabot-standard && cd dependabot-standard
+
+# 1. Switch Dependabot alerts + security updates on (add --secret-scanning --push-protection if you want them)
+scripts/enable-dependabot.sh your-org/your-repo
+
+# 2. Drop in the config and workflows you want (here: npm at the repo root + patch/minor auto-merge)
+scripts/apply.sh --target ../your-repo --base-branch main --default-branch main \
+  --npm-dirs '["/"]' --with-automerge
+
+# 3. Ship it as a PR
+cd ../your-repo && git switch -c dependabot-setup && git add .github \
+  && git commit -m "Add Dependabot standard" && gh pr create --fill
+```
+
+Once that PR is merged, run `scripts/repo-settings.sh your-org/your-repo main "<your CI check names>"`
+so auto-merge waits for your checks. Dependabot opens its first PRs within minutes.
+
+**Prefer to hand it off?** Point your coding agent (Claude Code, Codex, Cursor, …) at
+[`AGENTS.md`](AGENTS.md). It walks the same steps, asks you before each optional feature, and
+checks its own work.
+
+## ✨ What you get
+
+| | Feature | What it means for you |
+|---|---|---|
+| 🔄 | **Daily grouped updates** | One PR a day with all patch/minor updates, across every folder, instead of a flood of PRs |
+| 🤖 | **Safe auto-merge** | Routine updates merge themselves only when every required check passes; majors and security fixes wait for you |
+| 🧪 | **Integration branch first** | Updates land on `develop`/`staging`, then reach production with your normal release |
+| ⏳ | **Release cooldown** | A new version must be 3 days old before it's proposed, a guard against hijacked packages |
+| ⚡ | **Fast CI patterns** | Run only what a change touches, shard slow suites, test only affected files, so a one-folder update finishes in minutes |
+| 🛡️ | **Dependency review** | Blocks PRs that add a dependency with a known vulnerability |
+| 🔍 | **CodeQL** | Scans your own code for security bugs, on PRs and weekly |
+| 🔑 | **Secret scanning + push protection** | Catches leaked keys and tokens, and stops them before they're pushed |
+| 📮 | **SECURITY.md + CODEOWNERS** | A clear way to report vulnerabilities, and the right reviewers on dependency and CI changes |
+| 🐍🐳🏗️ | **pip, Docker, Terraform** | Optional blocks for Python packages, container base images and Terraform providers |
+| 🖱️ / ⌨️ | **Console or CLI** | Every toggle documented both ways: click through the settings, or script it with `gh` |
+| 🧭 | **Human + agent guides** | A detailed README (below) and an `AGENTS.md` with exact, checkable steps |
+
+## 📚 The full guide
+
+Everything below is the detailed reference: what each optional feature costs, the files in this
+repo, how the flow works, step-by-step setup, day-to-day handling and gotchas.
 
 ## Optional features: what each costs you
 
