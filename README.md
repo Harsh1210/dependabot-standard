@@ -37,9 +37,73 @@ cd ../your-repo && git switch -c dependabot-setup && git add .github \
 Once that PR is merged, run `scripts/repo-settings.sh your-org/your-repo main "<your CI check names>"`
 so auto-merge waits for your checks. Dependabot opens its first PRs within minutes.
 
-**Prefer to hand it off?** Point your coding agent (Claude Code, Codex, Cursor, …) at
-[`AGENTS.md`](AGENTS.md). It walks the same steps, asks you before each optional feature, and
-checks its own work.
+**Prefer to hand it off?** Let your AI coding agent do it: see the next section.
+
+## 🤖 Let your AI agent set it up
+
+Claude Code, Cursor, GitHub Copilot, Codex and similar agents can apply this standard for you.
+[`AGENTS.md`](AGENTS.md) gives them exact, checkable steps. It also makes them **ask you before
+each optional feature**, explaining what it does, the CI time it adds and any plan requirement,
+and never merge into your default branch without asking.
+
+**What the agent needs:** a terminal with `git`, `jq` and the `gh` CLI, logged in as an **admin** of
+your repository with `repo` and `workflow` scopes. This repo is public, so the agent can clone it
+without credentials.
+
+Copy one of these prompts into your agent, from inside your project:
+
+**For an existing repository**
+
+```text
+Set up Dependabot in this repository using the standard at
+https://github.com/Harsh1210/dependabot-standard.
+Clone it to a temporary folder, read its AGENTS.md, and follow those steps exactly:
+- ask me before enabling each optional feature (what it does, the CI time it adds, any plan requirement);
+- work on a new branch and open a pull request; don't merge into the default branch without asking me;
+- report the Dependabot alert counts before and after.
+```
+
+**For a new project**
+
+```text
+As part of setting up this new project, apply the Dependabot standard from
+https://github.com/Harsh1210/dependabot-standard: clone it to a temporary folder, read its
+AGENTS.md and follow it. Use the default branch as the integration branch unless I say otherwise,
+detect the ecosystems (npm, pip, Docker, Terraform) from the files in this repo, ask me before each
+optional feature, and make sure every folder Dependabot updates has a CI job that builds and tests
+it. Put it in its own commit or pull request.
+```
+
+**Just the baseline, no optional features**
+
+```text
+Apply only the core of https://github.com/Harsh1210/dependabot-standard to this repository:
+Dependabot alerts, security updates and daily grouped version updates. Follow its AGENTS.md,
+treating my answer to every optional feature in its "ask first" step as "no", and don't change
+branch protection. Open a pull request; don't merge into the default branch without asking me.
+```
+
+### 💡 Make it the default for every new project
+
+Add this to your agent's **global** instructions, so every new project starts with the baseline:
+
+```markdown
+## New projects: dependency security baseline
+When creating a new project or repository, apply the Dependabot standard from
+https://github.com/Harsh1210/dependabot-standard as part of the initial setup:
+read its AGENTS.md and follow it, asking me before each optional feature.
+```
+
+| Agent | Where global instructions live | Per-project alternative |
+|---|---|---|
+| Claude Code | `~/.claude/CLAUDE.md` | `CLAUDE.md` in the repo |
+| OpenAI Codex | `~/.codex/AGENTS.md` | `AGENTS.md` in the repo |
+| Cursor | Settings → Rules → User Rules | `.cursor/rules/*.mdc` |
+| GitHub Copilot | Personal custom instructions in Copilot settings | `.github/copilot-instructions.md` |
+| Others | Their global "rules" / "instructions" setting | Most read `AGENTS.md` in the repo |
+
+Tool settings move around between releases: if a location above has changed, look for your agent's
+"custom instructions" or "rules" setting.
 
 ## ✨ What you get
 
