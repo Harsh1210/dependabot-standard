@@ -1,0 +1,35 @@
+# CODEOWNERS: who is asked to review changes to these paths. Later lines win over earlier ones.
+# Owners are GitHub users (@name) or teams (@org/team) with write access to the repository.
+#
+# __CODEOWNERS__ = the owners of dependencies and CI, e.g. "@your-org/platform" or "@alice @bob".
+#
+# Interaction with auto-merge: if branch protection on the branch Dependabot targets turns on
+# "Require review from Code Owners", every Dependabot PR (they all touch the files below) waits
+# for an approval, and patch/minor PRs no longer merge themselves. Keep that setting off there,
+# or accept manual approval. Without it, this file only auto-requests reviewers.
+
+# CI, workflows, Dependabot config, this file, security policy
+/.github/                       __CODEOWNERS__
+
+# npm
+package.json                    __CODEOWNERS__
+package-lock.json               __CODEOWNERS__
+npm-shrinkwrap.json             __CODEOWNERS__
+.npmrc                          __CODEOWNERS__
+
+# Python
+requirements*.txt               __CODEOWNERS__
+pyproject.toml                  __CODEOWNERS__
+poetry.lock                     __CODEOWNERS__
+uv.lock                         __CODEOWNERS__
+Pipfile                         __CODEOWNERS__
+Pipfile.lock                    __CODEOWNERS__
+
+# Containers
+Dockerfile                      __CODEOWNERS__
+*.Dockerfile                    __CODEOWNERS__
+docker-compose*.yml             __CODEOWNERS__
+
+# Terraform
+*.tf                            __CODEOWNERS__
+.terraform.lock.hcl             __CODEOWNERS__

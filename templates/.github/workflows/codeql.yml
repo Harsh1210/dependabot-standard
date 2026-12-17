@@ -1,0 +1,48 @@
+# OPTIONAL. CodeQL code scanning ("advanced setup"): analyses your source for security bugs on
+# PRs, on pushes to the default branch (CodeQL needs these to keep the default branch's alerts
+# current), and weekly.
+#
+# Don't use this AND "default setup" (console: Code security → CodeQL analysis → Default):
+# GitHub rejects advanced-setup uploads while default setup is on. Default setup needs no
+# workflow file and is the simpler choice when you don't need to customise; see
+# docs/enable-dependabot.md.
+#
+# Placeholders: __CODEQL_LANGUAGES__ is a YAML list, e.g. ["javascript-typescript"] or
+# ["javascript-typescript", "python"]. Supported: actions, c-cpp, csharp, go, java-kotlin,
+# javascript-typescript, python, ruby, rust, swift.
+# Free on public repos; private repos need GitHub Code Security.
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [__DEFAULT_BRANCH__, __BASE_BRANCH__]
+  push:
+    branches: [__DEFAULT_BRANCH__]
+  schedule:
+    - cron: '30 3 * * 1'   # weekly, Monday 03:30 UTC: new queries find bugs in unchanged code
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: __CODEQL_LANGUAGES__
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          # `none` analyses source without building: right for interpreted languages and fine for
+          # most repos. For compiled languages, `autobuild` (or `manual` + your build steps) finds more.
+          # go and swift don't support `none`: use `autobuild` for them.
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}

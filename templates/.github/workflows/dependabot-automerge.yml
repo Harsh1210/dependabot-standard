@@ -23,6 +23,9 @@ jobs:
 
       # For a grouped PR, update-type is the largest bump in the group: one major inside the
       # minor-and-patch group (it happens) makes the whole PR "major", and it waits for a human.
+      # npm only by default. To auto-merge pip too (only if CI really tests the Python code), use
+      # (package-ecosystem == 'npm_and_yarn' || package-ecosystem == 'pip'). Leave docker and
+      # terraform manual: their updates change runtime images and infrastructure.
       - if: >-
           steps.meta.outputs.package-ecosystem == 'npm_and_yarn' &&
           (steps.meta.outputs.update-type == 'version-update:semver-patch' ||

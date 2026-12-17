@@ -1,12 +1,19 @@
 # Dependabot config. GitHub reads this file from the repository's DEFAULT branch only:
 # it does nothing until it is merged there, even if every update targets another branch.
 #
-# Placeholders (replaced by scripts/apply.sh, or by hand):
-#   __BASE_BRANCH__       branch that update PRs target, e.g. "develop" or "staging".
-#                         With no separate integration branch, use the default branch name.
-#   __NPM_DIRECTORIES__   folders with a package.json, as a YAML list, e.g. ["/", "/apps/web"]
+# Placeholders (filled by scripts/apply.sh, or by hand):
+#   __BASE_BRANCH__        branch that update PRs target, e.g. "develop" or "staging".
+#                          With no separate integration branch, use the default branch name.
+#   __NPM_DIRECTORIES__    folders with a package.json, as a YAML list, e.g. ["/", "/apps/web"]
+#   __PIP_DIRECTORIES__, __DOCKER_DIRECTORIES__, __TERRAFORM_DIRECTORIES__: same, for the optional blocks.
+#
+# Blocks between ">>> name" and "<<< name" markers are managed by scripts/apply.sh:
+#   - npm is on; apply.sh removes it when you pass no --npm-dirs.
+#   - pip, docker and terraform are OFF (lines start "#~ "); apply.sh switches one on when you pass
+#     its --*-dirs. To do it by hand, delete the "#~ " prefixes and fill the placeholder.
 version: 2
 updates:
+  # >>> npm
   - package-ecosystem: npm
     directories: __NPM_DIRECTORIES__
     target-branch: __BASE_BRANCH__
@@ -26,6 +33,40 @@ updates:
     # ignore:
     #   - dependency-name: "example-package"
     #     update-types: ["version-update:semver-minor"]
+  # <<< npm
+
+  # >>> pip (OPTIONAL: requirements*.txt, pyproject.toml, Pipfile; also covers Poetry/uv projects)
+  #~ - package-ecosystem: pip
+  #~   directories: __PIP_DIRECTORIES__
+  #~   target-branch: __BASE_BRANCH__
+  #~   schedule:
+  #~     interval: weekly
+  #~   cooldown:
+  #~     default-days: 3
+  #~   groups:
+  #~     pip-minor-and-patch:
+  #~       update-types: [minor, patch]
+  # <<< pip
+
+  # >>> docker (OPTIONAL: base images in Dockerfiles; docker-compose files use "docker-compose")
+  #~ - package-ecosystem: docker
+  #~   directories: __DOCKER_DIRECTORIES__
+  #~   target-branch: __BASE_BRANCH__
+  #~   schedule:
+  #~     interval: weekly
+  #~   cooldown:
+  #~     default-days: 3
+  # <<< docker
+
+  # >>> terraform (OPTIONAL: provider and module versions; review these, infra changes are not routine)
+  #~ - package-ecosystem: terraform
+  #~   directories: __TERRAFORM_DIRECTORIES__
+  #~   target-branch: __BASE_BRANCH__
+  #~   schedule:
+  #~     interval: weekly
+  #~   cooldown:
+  #~     default-days: 3
+  # <<< terraform
 
   - package-ecosystem: github-actions
     directory: /

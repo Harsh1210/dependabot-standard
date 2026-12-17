@@ -1,0 +1,30 @@
+# OPTIONAL. Fails a pull request that adds or upgrades a dependency to a version with a known
+# vulnerability at or above `fail-on-severity`. It reads GitHub's dependency diff for the PR:
+# no install, no build, usually under a minute.
+#
+# Needs the dependency graph. Free on public repos; private repos need GitHub Code Security
+# (see README "Optional features"). Make it a required check on __BASE_BRANCH__ after it has
+# run once, so Dependabot auto-merge also waits for it.
+name: Dependency review
+
+on:
+  pull_request:
+    branches: [__DEFAULT_BRANCH__, __BASE_BRANCH__]
+
+permissions:
+  contents: read
+  pull-requests: write   # only for the PR comment below; drop it with comment-summary-in-pr: never
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    steps:
+      # This action publishes exact version tags only (no floating major tag), so it is pinned.
+      # Dependabot's github-actions updates keep the pin current.
+      - uses: actions/dependency-review-action@v5.0.1
+        with:
+          fail-on-severity: high          # low | moderate | high | critical
+          comment-summary-in-pr: on-failure
+          # Optional licence policy: fail on PRs that add packages under these licences.
+          # deny-licenses: GPL-3.0, AGPL-3.0
